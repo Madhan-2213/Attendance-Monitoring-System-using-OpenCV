@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block content %}
+<div>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Re-train Face: {{ student_name }}</h2>
+        <a href="{{ url_for('students.student_profile', name=student_name) }}" class="btn btn-secondary btn-sm">
+            Back to Profile
+        </a>
+    </div>
+
+    <div class="row">
+       
+        <div class="col-md-6">
+            <div class="card shadow mb-3">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> Instructions</h5>
+                </div>
+                <div class="card-body">
+                    <ol>
+                        <li>Position yourself in front of the camera</li>
+                        <li>Click "Start Capture" button</li>
+                        <li><strong>Phase 1:</strong> Move <strong>CLOSE</strong> to camera (5 photos)</li>
+                        <li><strong>Phase 2:</strong> Move <strong>FAR</strong> from camera (5 photos)</li>
+                        <li>Rotate your head slightly for each photo</li>
+                        <li>Click "Update Face" when done</li>
+                    </ol>
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i> This will replace the existing face data!
+                    </div>
+                </div>
+            </div>
+
+            <!-- Form -->
+            <div class="card shadow">
+                <div class="card-body">
+                    <div id="alertContainer"></div>
+                    <form id="retrainForm">
+                        <button type="button" id="captureBtn" class="btn btn-primary w-100 mb-3">
+                            <i class="fas fa-camera"></i> Start Capture (10 Photos)
+                        </button>
+                        <button type="submit" id="updateBtn" class="btn btn-success w-100" disabled>
+                            <i class="fas fa-sync"></i> Update Face
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Camera Feed -->
+        <div class="col-md-6">
+            <div class="card shadow">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0"><i class="fas fa-video"></i> Camera Preview</h5>
+                </div>
+                <div class="card-body bg-dark p-0" style="position: relative; overflow: hidden;">
+                    <video id="videoElement" autoplay playsinline style="width: 100%; max-height: 450px; display: block; object-fit: cover;"></video>
+                </div>
+                <div class="card-footer bg-dark text-white text-center">
+                    <span id="statusText">Position your face in camera</span>
+                    <span class="face-indicator" id="faceIndicator" style="width: 15px; height: 15px; border-radius: 50%; display: inline-block; margin-left: 10px; background-color: #ff4444;"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .face-indicator.detected {
+        background-color: #00C851 !important;
+        animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+    }
+</style>
+
+<script>
+    let capturedEmbeddings = [];
+    let videoStream = null;
+    let isCapturing = false;
+    const CLOSEUP_COUNT = 5;
+    const FAR_COUNT = 5;
+    const TOTAL_PHOTOS = CLOSEUP_COUNT + FAR_COUNT;
+
+    // Start camera
+    async function startCamera() {
+        try {
+            videoStream = await navigator.mediaDevices.getUserMedia({ 
+                video: { width: 640, height: 480 } 
+            });
+            document.getElementById('videoElement').srcObject = videoStream;
+        } catch (err) {
+            showAlert('Camera access denied. Please enable camera permissions.', 'danger');
+        }
+    }
+
+    // Capture single photo
+    async function captureSinglePhoto() {
+        const video = document.getElementById('videoElement');
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0);
+        
+        const imageData = canvas.toDataURL('image/jpeg');
+        
+        try {
+            const response = await fetch('/capture_face', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: imageData })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                capturedEmbeddings.push(result.embedding);
+                return true;
+            } else {
+                showAlert(result.message, 'warning');
+                return false;
+            }
+        } catch (err) {
+            showAlert('Error capturing photo. Please try again.', 'danger');
+            return false;
+        }
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // Multi-photo capture process
+    document.getElementById('captureBtn').addEventListener('click', async function() {
+        if (isCapturing) return;
+        
+        isCapturing = true;
+        capturedEmbeddings = [];
+        const captureBtn = this;
+        const statusText = document.getElementById('statusText');
+        const faceIndicator = document.getElementById('faceIndicator');
+        
+        captureBtn.disabled = true;
+        
+        // Phase 1: Closeup photos
+        statusText.textContent = '📸 Move CLOSE to camera';
+        faceIndicator.classList.remove('detected');
+        
+        await sleep(2000);
+        
+        for (let i = 0; i < CLOSEUP_COUNT; i++) {
+            statusText.textContent = `📸 CLOSEUP ${i + 1}/${CLOSEUP_COUNT} - Move your head slightly`;
+            const success = await captureSinglePhoto();
+            
+            if (success) {
+                faceIndicator.style.backgroundColor = '#00C851';
+                await sleep(800);
+                faceIndicator.style.backgroundColor = '#ff4444';
+            } else {
+                statusText.textContent = 'Failed! Restarting...';
+                await sleep(1500);
+                isCapturing = false;
+                captureBtn.disabled = false;
+                return;
+            }
+        }
+        
+        // Phase 2: Far distance photos
+        statusText.textContent = '📸 Move FAR from camera (arm\'s length)';
+        await sleep(3000);
+        
+        for (let i = 0; i < FAR_COUNT; i++) {
+            statusText.textContent = `📸 FAR DISTANCE ${i + 1}/${FAR_COUNT} - Rotate your head`;
+            const success = await captureSinglePhoto();
+            
+            if (success) {
+                faceIndicator.style.backgroundColor = '#00C851';
+                await sleep(800);
+                faceIndicator.style.backgroundColor = '#ff4444';
+            } else {
+                statusText.textContent = 'Failed! Restarting...';
+                await sleep(1500);
+                isCapturing = false;
+                captureBtn.disabled = false;
+                return;
+            }
+        }
+        
+        // Success!
+        faceIndicator.classList.add('detected');
+        statusText.textContent = `✓ All ${TOTAL_PHOTOS} photos captured!`;
+        captureBtn.textContent = `✓ ${TOTAL_PHOTOS} Photos Captured`;
+        captureBtn.style.backgroundColor = '#00C851';
+        document.getElementById('updateBtn').disabled = false;
+        showAlert(`Successfully captured ${TOTAL_PHOTOS} photos! Click "Update Face" to save.`, 'success');
+        
+        isCapturing = false;
+    });
+
+    // Handle form submission
+    document.getElementById('retrainForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        if (capturedEmbeddings.length !== TOTAL_PHOTOS) {
+            showAlert(`Please capture all ${TOTAL_PHOTOS} photos before updating!`, 'warning');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('embeddings', JSON.stringify(capturedEmbeddings));
+        
+        const updateBtn = document.getElementById('updateBtn');
+        updateBtn.disabled = true;
+        updateBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+        
+        try {
+            const response = await fetch('/retrain/{{ student_name }}', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                showAlert(result.message, 'success');
+                setTimeout(() => {
+                    window.location.href = '/student/{{ student_name }}';
+                }, 1500);
+            } else {
+                showAlert(result.message, 'danger');
+                updateBtn.disabled = false;
+                updateBtn.innerHTML = '<i class="fas fa-sync"></i> Update Face';
+            }
+        } catch (err) {
+            showAlert('Error updating face. Please try again.', 'danger');
+            updateBtn.disabled = false;
+            updateBtn.innerHTML = '<i class="fas fa-sync"></i> Update Face';
+        }
+    });
+
+    function showAlert(message, type) {
+        const alertContainer = document.getElementById('alertContainer');
+        alertContainer.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+        setTimeout(() => {
+            alertContainer.innerHTML = '';
+        }, 5000);
+    }
+
+    // Start camera when page loads
+    window.onload = startCamera;
+
+    // Stop camera when leaving page
+    window.onbeforeunload = function() {
+        if (videoStream) {
+            videoStream.getTracks().forEach(track => track.stop());
+        }
+    };
+</script>
+{% endblock %}

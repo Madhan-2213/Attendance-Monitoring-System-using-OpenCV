@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard - Smart Attendance</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { overflow-x: hidden; max-width: 100vw; font-family: 'Inter', sans-serif; background-color: #caf0f8; }
+        .container-fluid { max-width: 100%; overflow-x: hidden; }
+        .stat-card { transition: transform 0.2s; }
+        .stat-card:hover { transform: translateY(-5px); }
+        .nav-link { color: #fff !important; }
+        .nav-link:hover { background-color: rgba(255,255,255,0.1); border-radius: 5px; }
+    </style>
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark navbar-expand-lg" style="background: linear-gradient(90deg, #03045e 0%, #0077b6 100%);">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1" style="font-weight: 700;">Smart Attendance System</span>
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item"><a class="nav-link" href="/dashboard">Dashboard</a></li>
+                <li class="nav-item"><a class="nav-link" href="/students">Students</a></li>
+                <li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-2 mt-md-3 px-2 px-md-3">
+    
+        <div class="row g-2 g-md-3 mb-2 mb-md-3">
+            <div class="col-sm-6 col-md-3">
+                <div class="card stat-card shadow border-0 border-start border-primary border-4">
+                    <div class="card-body py-2 px-2">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h6 class="text-muted mb-1 small">Total Students</h6>
+                                <h4 class="mb-0" id="total-students">{{ total_students }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="card stat-card shadow border-0 border-start border-success border-4">
+                    <div class="card-body py-2 px-2">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h6 class="text-muted mb-1 small">Today's Attendance</h6>
+                                <h4 class="mb-0" id="today-count">{{ today_count }}</h4>
+                            </div>
+                            <div class="text-success fs-2"><i class="fas fa-check-circle"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="card stat-card shadow border-0 border-start border-info border-4">
+                    <div class="card-body py-2 px-2">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h6 class="text-muted mb-1 small">Total Logs</h6>
+                                <h4 class="mb-0" id="total-count">{{ total }}</h4>
+                            </div>
+                            <div class="text-info fs-2"><i class="fas fa-clipboard-list"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="card stat-card shadow border-0 border-start border-warning border-4">
+                    <div class="card-body py-2 px-2">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h6 class="text-muted mb-1 small">Attendance Rate</h6>
+                                <h4 class="mb-0" id="attendance-rate">{{ attendance_rate }}%</h4>
+                            </div>
+                            <div class="text-warning fs-2"><i class="fas fa-chart-line"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-2 g-md-3">
+        
+            <div class="col-lg-8 col-md-7">
+                <div class="card shadow">
+                    <div class="card-header bg-primary text-white">Live Camera Feed</div>
+                    <div class="card-body text-center p-0 bg-black">
+                        <img src="{{ url_for('main.video_feed') }}" width="100%" style="border-radius: 5px;">
+                    </div>
+                </div>
+            </div>
+
+          
+            <div class="col-lg-4 col-md-5">
+                <div class="card mb-2 shadow">
+                    <div class="card-body text-center py-2">
+                        <h6 class="card-title text-muted small mb-1">Total Entries</h6>
+                        <h3 class="mb-0" id="total-count">{{ total }}</h3>
+                    </div>
+                </div>
+
+                <div class="card shadow">
+                    <div class="card-header bg-secondary text-white py-2">
+                        <span class="small">Recent Logs (Live)</span>
+                    </div>
+                   
+                    <ul class="list-group list-group-flush" id="log-list">
+                        {% for log in logs %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ log.name }}</strong>
+                                {% if log.get('status') == 'absent' %}
+                                <span class="badge bg-danger ms-2">Absent</span>
+                                {% else %}
+                                <span class="badge bg-success ms-2">Present</span>
+                                {% endif %}
+                                {% if log.get('manual') %}
+                                <span class="badge bg-warning ms-1">Manual</span>
+                                {% endif %}
+                            </div>
+                            <span class="text-muted small">{{ log.timestamp.strftime('%H:%M:%S') }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <script>
+        
+        setInterval(function() {
+            $.getJSON('/update_logs', function(data) {
+              
+                $('#total-count').text(data.total);
+                $('#today-count').text(data.today_count);
+                $('#total-students').text(data.total_students);
+                $('#attendance-rate').text(data.attendance_rate + '%');
+
+                
+                var list_html = '';
+                $.each(data.logs, function(key, val) {
+                    var statusBadge = val.status === 'absent' ? 
+                        '<span class="badge bg-danger ms-2">Absent</span>' : 
+                        '<span class="badge bg-success ms-2">Present</span>';
+                    var manualBadge = val.manual ? '<span class="badge bg-warning ms-1">Manual</span>' : '';
+                    
+                    list_html += '<li class="list-group-item d-flex justify-content-between align-items-center">' +
+                                 '<div><strong>' + val.name + '</strong>' + statusBadge + manualBadge + 
+                                 '<br><small class="text-muted">' + val.date + '</small></div>' +
+                                 '<span class="text-muted small">' + val.time + '</span></li>';
+                });
+                $('#log-list').html(list_html);
+            });
+        }, 3000);
+    </script>
+</body>
+</html>

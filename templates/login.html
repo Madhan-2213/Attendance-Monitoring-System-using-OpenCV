@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - Smart Attendance</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body, html { height: 100%; margin: 0; font-family: 'Inter', sans-serif; }
+        .split-screen { display: flex; height: 100vh; width: 100vw; }
+        
+        .left-pane { width: 50%; background: white; display: flex; align-items: center; justify-content: center; padding: 40px; }
+        .form-container { width: 100%; max-width: 400px; }
+        .brand-text { font-weight: 700; font-size: 2rem; margin-bottom: 10px; color: #03045e; }
+        .subtitle { color: #0077b6; font-size: 0.9rem; margin-bottom: 30px; }
+        
+        .form-control { border-radius: 8px; padding: 12px; background-color: #f9f9f9; border: 1px solid #e0e0e0; margin-bottom: 15px; }
+        .form-control:focus { border-color: #e0e0e0; box-shadow: 0 0 0 0.2rem #e0e0e0; }
+        
+        .btn-custom { background-color: #0077b6; color: white; width: 100%; padding: 12px; border-radius: 8px; font-weight: bold; border: none; margin-top: 10px; }
+        .btn-custom:hover { background-color: #03045e; color: white; }
+
+        .social-btn { border: 1px solid #e0e0e0; background: white; color: #333; width: 48%; padding: 10px; border-radius: 8px; font-size: 0.9rem; display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin-top: 20px; text-decoration: none; }
+        .social-btn:hover { background-color: #caf0f8; color: #03045e; }
+        .divider { text-align: center; margin: 20px 0; color: #; font-size: 0.8rem; }
+        
+        .right-pane { width: 50%; background-color: #caf0f8; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .image-card {
+            width: 90%; height: 95%; border-radius: 30px;
+            background-image: url("{{ url_for('static', filename='login.jpg') }}"); 
+            background-size: cover; background-position: center;
+            box-shadow: -10px 0 30px rgba(3, 4, 94, 0.15);
+        }
+
+        @media (max-width: 768px) {
+            .split-screen { flex-direction: column; }
+            .left-pane { width: 100%; height: 100%; }
+            .right-pane { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="split-screen">
+  
+    <div class="left-pane">
+        <div class="form-container">
+            <h2 class="brand-text">Welcome back!</h2>
+            <p class="subtitle">Enter your Credentials to access your account</p>
+            
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST">
+                <label class="small fw-bold mb-1">Email address</label>
+                <input type="email" name="email" class="form-control" placeholder="Enter your email" required>
+
+                <div class="d-flex justify-content-between">
+                    <label class="small fw-bold mb-1">Password</label>
+                    <a href="#" class="small text-primary text-decoration-none">Forgot password</a>
+                </div>
+                <input type="password" name="password" class="form-control" placeholder="Enter your password" required>
+
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox">
+                    <label class="form-check-label small text-muted">Remember for 30 days</label>
+                </div>
+
+                <button type="submit" class="btn btn-custom">Login</button>
+            </form>
+
+            <div class="divider">or</div>
+
+            <div class="d-flex justify-content-between">
+                <a href="#" class="social-btn"><img src="https://cdn-icons-png.flaticon.com/512/2991/2991148.png" width="20"> Sign in with Google</a>
+                <a href="#" class="social-btn"><img src="https://cdn-icons-png.flaticon.com/512/0/747.png" width="20"> Sign in with Apple</a>
+            </div>
+
+            <p class="text-center mt-4 small">
+                Don't have an account? <a href="{{ url_for('auth.signup') }}" class="text-primary fw-bold text-decoration-none">Sign Up</a>
+            </p>
+        </div>
+    </div>
+
+   
+    <div class="right-pane">
+        <div class="image-card"></div>
+    </div>
+</div>
+
+</body>
+</html>

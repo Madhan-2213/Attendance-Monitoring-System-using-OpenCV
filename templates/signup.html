@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sign Up - Smart Attendance</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body, html { height: 100%; margin: 0; font-family: 'Inter', sans-serif; }
+        .split-screen { display: flex; height: 100vh; width: 100vw; }
+        
+        /* LEFT SIDE (FORM) */
+        .left-pane {
+            width: 50%;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        .form-container { width: 100%; max-width: 400px; }
+        .brand-text { font-weight: 700; font-size: 2rem; margin-bottom: 30px; color: #03045e; }
+        
+        .form-control {
+            border-radius: 8px;
+            padding: 12px;
+            background-color: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            margin-bottom: 15px;
+        }
+        
+        .btn-custom {
+            background-color: #0077b6;
+            color: white;
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            border: none;
+            margin-top: 10px;
+            transition: all 0.3s;
+        }
+        .btn-custom:hover { background-color: #03045e; color: white; transform: translateY(-2px); }
+        .btn-custom:disabled { background-color: #caf0f8; cursor: not-allowed; }
+
+        .btn-capture {
+            background-color: #00b4d8;
+            color: white;
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            border: none;
+            margin-top: 10px;
+        }
+        .btn-capture:hover { background-color: #0077b6; transform: translateY(-2px); }
+
+        .social-btn {
+            border: 1px solid #e0e0e0;
+            background: white;
+            color: #333;
+            width: 48%;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+            text-decoration: none;
+        }
+        .divider { text-align: center; margin: 20px 0; color: #999; font-size: 0.8rem; }
+        
+        /* RIGHT SIDE (CAMERA) */
+        .right-pane {
+            width: 50%;
+            background: linear-gradient(135deg, #03045e 0%, #0077b6 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        #videoElement {
+            width: 90%;
+            max-width: 640px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .camera-status {
+            color: white;
+            margin-top: 20px;
+            font-size: 1.2rem;
+            text-align: center;
+        }
+
+        .face-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-left: 10px;
+           
+        }
+
+        .face-indicator.detected {
+            background-color: #00C851;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .split-screen { flex-direction: column; }
+            .left-pane { width: 100%; height: auto; }
+            .right-pane { width: 100%; height: 400px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="split-screen">
+    <!-- Left Side: Form -->
+    <div class="left-pane">
+        <div class="form-container">
+            <h2 class="brand-text">Get Started Now</h2>
+            
+            <div id="alertContainer"></div>
+
+            <form id="signupForm">
+                <label class="small fw-bold mb-1">Register Number</label>
+                <input type="text" id="register_number" name="register_number" class="form-control" placeholder="Enter register number" required>
+
+                <label class="small fw-bold mb-1">Name</label>
+                <input type="text" id="name" name="name" class="form-control" placeholder="Enter your name" required>
+
+                <label class="small fw-bold mb-1">Email address</label>
+                <input type="email" id="email" name="email" class="form-control" placeholder="Enter your email" required>
+
+                <label class="small fw-bold mb-1">Password</label>
+                <input type="password" id="password" name="password" class="form-control" placeholder="Create a password" required>
+
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="terms" required>
+                    <label class="form-check-label small text-muted">I agree to terms & policy</label>
+                </div>
+
+                <button type="button" id="captureBtn" class="btn btn-capture"> Start Capture (10 Photos)</button>
+                <button type="submit" id="signupBtn" class="btn btn-custom" disabled>Signup</button>
+            </form>
+
+            <div class="divider">or</div>
+
+            <div class="d-flex justify-content-between">
+                <a href="#" class="social-btn"><img src="https://cdn-icons-png.flaticon.com/512/2991/2991148.png" width="20"> Sign in with Google</a>
+                <a href="#" class="social-btn"><img src="https://cdn-icons-png.flaticon.com/512/0/747.png" width="20"> Sign in with Apple</a>
+            </div>
+
+            <p class="text-center mt-4 small">
+                Have an account? <a href="{{ url_for('auth.login') }}" class="text-success fw-bold text-decoration-none">Sign in</a>
+            </p>
+        </div>
+    </div>
+
+    <!-- Right Side: Camera -->
+    <div class="right-pane">
+        <video id="videoElement" autoplay playsinline></video>
+        <div class="camera-status">
+            <span id="statusText">Position your face in camera</span>
+            <span class="face-indicator" id="faceIndicator"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    let capturedEmbeddings = [];
+    let videoStream = null;
+    let isCapturing = false;
+    const CLOSEUP_COUNT = 5;
+    const FAR_COUNT = 5;
+    const TOTAL_PHOTOS = CLOSEUP_COUNT + FAR_COUNT;
+
+    // Start camera
+    async function startCamera() {
+        try {
+            videoStream = await navigator.mediaDevices.getUserMedia({ 
+                video: { width: 640, height: 480 } 
+            });
+            document.getElementById('videoElement').srcObject = videoStream;
+        } catch (err) {
+            showAlert('Camera access denied. Please enable camera permissions.', 'danger');
+        }
+    }
+
+    // Capture single photo
+    async function captureSinglePhoto() {
+        const video = document.getElementById('videoElement');
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0);
+        
+        const imageData = canvas.toDataURL('image/jpeg');
+        
+        try {
+            const response = await fetch('/capture_face', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: imageData })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                capturedEmbeddings.push(result.embedding);
+                return true;
+            } else {
+                showAlert(result.message, 'warning');
+                return false;
+            }
+        } catch (err) {
+            showAlert('Error capturing photo. Please try again.', 'danger');
+            return false;
+        }
+    }
+
+    // Multi-photo capture process
+    document.getElementById('captureBtn').addEventListener('click', async function() {
+        if (isCapturing) return;
+        
+        isCapturing = true;
+        capturedEmbeddings = [];
+        const captureBtn = this;
+        const statusText = document.getElementById('statusText');
+        const faceIndicator = document.getElementById('faceIndicator');
+        
+        captureBtn.disabled = true;
+        
+        // Phase 1: Closeup photos
+        statusText.textContent = '📸 Move CLOSE to camera';
+        faceIndicator.classList.remove('detected');
+        
+        await sleep(2000); // Give time to position
+        
+        for (let i = 0; i < CLOSEUP_COUNT; i++) {
+            statusText.textContent = ` CLOSEUP ${i + 1}/${CLOSEUP_COUNT} - Move your head slightly`;
+            const success = await captureSinglePhoto();
+            
+            if (success) {
+                faceIndicator.style.backgroundColor = '#00C851';
+                await sleep(800);
+                faceIndicator.style.backgroundColor = '#ff4444';
+            } else {
+                statusText.textContent = 'Failed! Restarting...';
+                await sleep(1500);
+                isCapturing = false;
+                captureBtn.disabled = false;
+                return;
+            }
+        }
+        
+        // Phase 2: Far distance photos
+        statusText.textContent = '📸 Move FAR from camera (arm\'s length)';
+        await sleep(3000); // More time to move back
+        
+        for (let i = 0; i < FAR_COUNT; i++) {
+            statusText.textContent = `📸 FAR DISTANCE ${i + 1}/${FAR_COUNT} - Rotate your head`;
+            const success = await captureSinglePhoto();
+            
+            if (success) {
+                faceIndicator.style.backgroundColor = '#00C851';
+                await sleep(800);
+                faceIndicator.style.backgroundColor = '#ff4444';
+            } else {
+                statusText.textContent = 'Failed! Restarting...';
+                await sleep(1500);
+                isCapturing = false;
+                captureBtn.disabled = false;
+                return;
+            }
+        }
+        
+        // Success!
+        faceIndicator.classList.add('detected');
+        statusText.textContent = `✓ All ${TOTAL_PHOTOS} photos captured!`;
+        captureBtn.textContent = `✓ ${TOTAL_PHOTOS} Photos Captured`;
+        captureBtn.style.backgroundColor = '#00C851';
+        document.getElementById('signupBtn').disabled = false;
+        showAlert(`Successfully captured ${TOTAL_PHOTOS} photos! You can now signup.`, 'success');
+        
+        isCapturing = false;
+    });
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // Handle signup
+    document.getElementById('signupForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        if (capturedEmbeddings.length !== TOTAL_PHOTOS) {
+            showAlert(`Please capture all ${TOTAL_PHOTOS} photos before signing up!`, 'warning');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('register_number', document.getElementById('register_number').value);
+        formData.append('name', document.getElementById('name').value);
+        formData.append('email', document.getElementById('email').value);
+        formData.append('password', document.getElementById('password').value);
+        formData.append('embeddings', JSON.stringify(capturedEmbeddings));
+        
+        const signupBtn = document.getElementById('signupBtn');
+        signupBtn.disabled = true;
+        signupBtn.textContent = 'Creating Account...';
+        
+        try {
+            const response = await fetch('/signup', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                showAlert(result.message, 'success');
+                setTimeout(() => {
+                    window.location.href = '/login';
+                }, 1500);
+            } else {
+                showAlert(result.message, 'danger');
+                signupBtn.disabled = false;
+                signupBtn.textContent = 'Signup';
+            }
+        } catch (err) {
+            showAlert('Error creating account. Please try again.', 'danger');
+            signupBtn.disabled = false;
+            signupBtn.textContent = 'Signup';
+        }
+    });
+
+    function showAlert(message, type) {
+        const alertContainer = document.getElementById('alertContainer');
+        alertContainer.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+        setTimeout(() => {
+            alertContainer.innerHTML = '';
+        }, 5000);
+    }
+
+    // Start camera when page loads
+    window.onload = startCamera;
+
+    // Stop camera when leaving page
+    window.onbeforeunload = function() {
+        if (videoStream) {
+            videoStream.getTracks().forEach(track => track.stop());
+        }
+    };
+</script>
+
+</body>
+</html>

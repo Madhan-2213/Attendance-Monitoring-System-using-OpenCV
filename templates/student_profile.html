@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="px-0" style="max-width: 100%;">
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap">
+        <h5 class="mb-1">{{ student_name }}</h5>
+        <a href="{{ url_for('students.list_students') }}" class="btn btn-secondary btn-sm">Back</a>
+    </div>
+
+    <div class="row g-2 mx-0">
+        <!-- Student Info Card -->
+        <div class="col-lg-3 col-md-4 col-12">
+            <div class="card shadow mb-2">
+                <div class="card-header bg-primary text-white py-2">
+                    <h6 class="mb-0">Student Info</h6>
+                </div>
+                <div class="card-body text-center py-2 px-2">
+                    <h6>{{ student_name }}</h6>
+                    <hr class="my-2">
+                    <div class="text-start small">
+                        <div class="d-flex justify-content-between mb-1">
+                            <strong>Total Attendance:</strong>
+                            <span class="badge bg-success">{{ total_attendance }} days</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <strong>Attendance Rate:</strong>
+                            <span class="badge bg-info">{{ attendance_rate }}%</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <strong>Last Seen:</strong>
+                            <small>{{ last_seen }}</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions Card -->
+            <div class="card shadow mb-2">
+                <div class="card-header bg-warning text-dark py-2">
+                    <h6 class="mb-0">Actions</h6>
+                </div>
+                <div class="card-body py-2 px-2">
+                    <a href="{{ url_for('students.retrain_face', name=student_name) }}" class="btn btn-primary btn-sm w-100 mb-2">
+                        Re-train Face
+                    </a>
+                    <a href="{{ url_for('students.export_attendance', name=student_name, format='csv') }}" class="btn btn-success btn-sm w-100 mb-2">
+                        Export CSV
+                    </a>
+                    <a href="{{ url_for('students.export_attendance', name=student_name, format='pdf') }}" class="btn btn-danger btn-sm w-100">
+                        Export PDF
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Attendance History -->
+        <div class="col-lg-9 col-md-8 col-12">
+            <!-- Graph Card -->
+            <div class="card shadow mb-2">
+                <div class="card-header bg-info text-white py-2">
+                    <h6 class="mb-0">Attendance Pattern (Last 7 Days)</h6>
+                </div>
+                <div class="card-body p-2">
+                    <div style="height: 220px; width: 100%; position: relative;">
+                        <canvas id="attendanceChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- History Table -->
+            <div class="card shadow">
+                <div class="card-header bg-secondary text-white py-2 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Attendance History</h6>
+                    <button class="btn btn-sm btn-warning" onclick="markManualAttendance()">Add Entry</button>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                        <table class="table table-striped table-hover mb-0 table-sm">
+                            <thead class="table-dark sticky-top">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th>Status</th>
+                                    <th>Type</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for log in attendance_history %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td>{{ log.timestamp.strftime('%Y-%m-%d') }}</td>
+                                    <td>{{ log.timestamp.strftime('%H:%M:%S') }}</td>
+                                    <td><span class="badge bg-success">Present</span></td>
+                                    <td>
+                                        {% if log.get('manual') %}
+                                        <span class="badge bg-warning">Manual</span>
+                                        {% else %}
+                                        <span class="badge bg-info">Auto</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('attendanceChart');
+    const chartData = {{ chart_data|tojson }};
+    
+    // Show only last 7 days for better visibility
+    const last7Days = chartData.dates.slice(-7);
+    const last7Values = chartData.values.slice(-7);
+    
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: last7Days,
+            datasets: [{
+                label: 'Attendance',
+                data: last7Values,
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                tension: 0.3,
+                fill: true,
+                pointRadius: 6,
+                pointHoverRadius: 8,
+                borderWidth: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'top',
+                },
+                title: {
+                    display: false
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        maxRotation: 0,
+                        minRotation: 0,
+                        font: { size: 11 }
+                    },
+                    grid: {
+                        display: false
+                    }
+                },
+                y: {
+                    beginAtZero: true,
+                    max: 1,
+                    ticks: {
+                        stepSize: 1,
+                        callback: function(value) {
+                            return value === 1 ? 'Present' : 'Absent';
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Manual Attendance Marking
+    async function markManualAttendance() {
+        const status = confirm('Mark {{ student_name }} as Present for today?\n\nClick OK for Present, Cancel for Absent');
+        const statusValue = status ? 'present' : 'absent';
+        
+        const confirmAction = confirm(`Confirm: Mark {{ student_name }} as ${statusValue.toUpperCase()}?`);
+        if (!confirmAction) return;
+        
+        try {
+            const response = await fetch('/student/{{ student_name }}/mark_attendance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: statusValue })
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                alert(result.message);
+                location.reload();
+            } else {
+                alert('Error: ' + result.message);
+            }
+        } catch (err) {
+            alert('Failed to mark attendance. Please try again.');
+        }
+    }
+</script>
+{% endblock %}
